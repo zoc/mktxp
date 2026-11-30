@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 pip install -e ".[test]"        # dev install with test deps
 pytest                          # full suite (fast, all mocked - no router needed)
 pytest tests/collector/test_route_collector.py::test_default_ip_routes_metrics   # single test
-tox run -e py313                # single interpreter via tox (CI matrix: py39-py313)
+tox run -e py313                # single interpreter via tox (CI matrix: py310-py314)
 ```
 
 There is no linter or formatter configured; match surrounding style.
