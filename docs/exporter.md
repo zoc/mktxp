@@ -67,7 +67,7 @@ At minimum, each router entry in `mktxp.conf` needs connection credentials:
 
 ### Canonical Template
 
-To view or customize the comprehensive list of metrics collected by MKTXP (including PoE, BGP, WireGuard, LTE, Kid Control, and bridge VLANs), refer to the canonical template:
+To view or customize the comprehensive list of metrics collected by MKTXP (including PoE, BGP, OSPF, WireGuard, LTE, Kid Control, and bridge VLANs), refer to the canonical template:
 - [`mktxp/cli/config/mktxp.conf`](../mktxp/cli/config/mktxp.conf) in this repository.
 - Edit locally using `mktxp edit`.
 
@@ -109,6 +109,63 @@ mktxp_wlan_clients_tx_rate_bps * on (routerboard_name, mac_address) group_left (
 ```
 
 Negotiated rates are parsed from the RouterOS rate string (e.g. `866.6Mbps-80MHz/2S/SGI` → `866600000`), uptime from the RouterOS duration string (e.g. `1d2h3m4s` → `93784`). A value that cannot be parsed is logged and its sample omitted; the rest of the scrape is unaffected.
+
+---
+
+## BGP Metrics
+
+Enable `bgp = True` for a router to export BGP session status, uptime, received prefix count, cumulative message/byte counts, negotiated peer details (including the last notification), connection and instance configuration info, and the current advertised-prefix count per peer and address family (`mktxp_bgp_advertised_prefixes`). RouterOS 7 connection info comes from `/routing/bgp/connection`; RouterOS 6 uses its legacy `/routing/bgp/peer` configuration resource. The `mktxp_bgp_connections_info` metric represents configured connections, while `mktxp_bgp_established` represents current session state. The advertisements API response is filtered per peer/address family and counted by MKTXP.
+
+MKTXP reports RouterOS session counters as exposed by the API; message and byte counters are per session and are not divided by address family. The API does not expose advertised-prefix counts per address family here.
+
+---
+
+## OSPF & Route Metrics
+
+* **OSPF (`ospf = True`):** Queries `/routing/ospf/neighbor` (compatible with both RouterOS 7 and RouterOS 6) to export `mktxp_ospf_neighbors_info`, `mktxp_ospf_neighbor_state` (0=Down .. 7=Full), `mktxp_ospf_neighbor_full`, `mktxp_ospf_neighbor_state_changes`, `mktxp_ospf_neighbor_adjacency` (in milliseconds), `mktxp_ospf_neighbor_ls_retransmits`, `mktxp_ospf_neighbor_ls_requests`, `mktxp_ospf_neighbor_db_summaries`, and `mktxp_ospf_area_neighbors_count` (ROS 7), plus total LSA database count (`mktxp_ospf_lsa_count`) via `/routing/ospf/lsa` `count-only`.
+* **Routes (`route = True` / `ipv6_route = True`):** In addition to total RIB counts (`mktxp_routes_total_routes`, `mktxp_routes_protocol_count`), MKTXP exports active-only route counts (`mktxp_routes_active_routes`, `mktxp_routes_active_protocol_count`, and their `_ipv6` counterparts) filtered by `active=yes`.
+
+---
+
+## Per-Core CPU Metrics
+
+`mktxp_system_cpu_load` is the RouterOS average across all cores, so a single saturated core can hide behind a low average. MKTXP also reads `/system/resource/cpu` and exports each core with a `core` label:
+
+* `mktxp_system_cpu_core_load`: percentage of the core in use
+* `mktxp_system_cpu_core_irq`: percentage of the core spent handling interrupts
+
+RouterOS may report a value with a `%` sign; MKTXP strips it. A core without a value is left out of that metric.
+
+```promql
+max by (routerboard_name) (mktxp_system_cpu_core_load) > 90
+```
+
+---
+
+## IPSec Status Metrics
+
+The `ipsec` collector reports active IKE sessions, so a peer that is completely down disappears from it. With `ipsec_status = True` (in addition to `ipsec = True`), MKTXP also reads `/ip/ipsec/peer`, `/ip/ipsec/policy`, `/ip/ipsec/installed-sa` and `/ip/ipsec/statistics` (same shape on RouterOS 6 and 7), reuses the `/ip/ipsec/active-peers` response of the `ipsec` collector, and reports status per **configured** peer and policy. Disabled peers and policies are skipped.
+
+| Metric | Type | Labels (in addition to `routerboard_name`, `routerboard_address`) |
+|---|---|---|
+| `mktxp_ipsec_peer_ike_sessions` | gauge | `peer`, `remote_address`, `profile`, `state`: IKE (phase 1) sessions per state; `established` is always reported (0 when none) |
+| `mktxp_ipsec_policy_ph2_sas` | gauge | `peer`, `src_address`, `dst_address`, `protocol`: installed phase 2 SAs (2 = one per direction, 4 during re-key) |
+| `mktxp_ipsec_policy_ph2_established` | gauge | same: 1 when phase 2 is established |
+| `mktxp_ipsec_policy_sa_expires_seconds` | gauge | same + `direction` (`in` / `out`): longest remaining SA lifetime; low means the re-key is late |
+| `mktxp_ipsec_errors_total` | counter | `counter`: router-wide IPSec error counters (`in_no_states`, `out_no_states`, `in_state_expired`, ...) |
+
+Cost: four extra API reads per scrape and about one series per peer, four per policy and one per error counter. Only the fields that are used are read from `/ip/ipsec/peer` and `/ip/ipsec/installed-sa`, so SA keys and pre-shared secrets are not fetched.
+
+```promql
+# phase 1 down
+mktxp_ipsec_peer_ike_sessions{state="established"} == 0
+# phase 1 up, phase 2 missing on a policy
+mktxp_ipsec_policy_ph2_established == 0
+# re-key late
+mktxp_ipsec_policy_sa_expires_seconds < 120
+# packets dropped: no SA for the policy, or an expired SA
+increase(mktxp_ipsec_errors_total{counter=~"in_no_states|out_no_states|in_state_expired|out_state_expired"}[10m]) > 0
+```
 
 ---
 

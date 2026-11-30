@@ -183,7 +183,7 @@ Enable or disable specific metric collectors per router or globally under `[defa
 | `bridge_vlan` | `False` | Bridge VLAN table and untagged/tagged port mappings. |
 | `switch_port` | `False` | Switch chip port counters and statistics. |
 | `poe` | `True` | PoE output wattage, current, and port status. |
-| `route` / `ipv6_route` | `True` / `False` | Active routing table route counts. |
+| `route` / `ipv6_route` | `True` / `False` | Total and active routing table route counts (overall and per protocol). |
 | `default_ip_routes` / `default_ipv6_routes` | `False` | Default route (`0.0.0.0/0` / `::/0`) state — `0` inactive, `1` a valid candidate that is not the selected route, `2` active — labeled by `gateway`, `interface` (egress interface), `routing_table` and `comment`. |
 | `pool` / `ipv6_pool` | `True` / `False` | IP address pool utilization and counts. |
 | `firewall` / `ipv6_firewall` | `True` / `False` | Firewall filter and NAT rule byte/packet counters. |
@@ -204,9 +204,10 @@ Enable or disable specific metric collectors per router or globally under `[defa
 | `kid_control_dynamic` | `False` | Kid Control traffic metrics for all devices. |
 | `public_ip` | `True` | Public WAN IP detection. |
 | `queue` | `True` | Simple queue and tree queue bandwidth utilization. |
-| `bfd` / `bgp` | `False` | BFD and BGP routing protocol peering states. |
+| `bfd` / `bgp` / `ospf` | `False` | BFD, BGP, and OSPF routing protocol peering/neighbor states (and OSPF LSA count). |
 | `routing_stats` | `False` | Routing engine process statistics. |
 | `eoip` / `gre` / `ipip` / `ipsec` | `False` | Tunnel interface states and IPSec active peers. |
+| `ipsec_status` | `False` | IPSec status per configured peer and policy: IKE sessions, phase 2 SAs, SA lifetimes and error counters (needs `ipsec = True`; adds 4 API reads per scrape). |
 | `lte` | `False` | Cellular LTE signal strength and modem parameters. |
 | `remote_dhcp_entry` | `None` | Name of a configured router to use as a remote DHCP lease resolver. |
 | `remote_capsman_entry` | `None` | Name of a configured router to use as a remote CAPsMAN controller resolver. |
