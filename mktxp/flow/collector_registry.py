@@ -21,6 +21,7 @@ from mktxp.collector.connection_collector import IPConnectionCollector
 from mktxp.collector.interface_collector import InterfaceCollector
 from mktxp.collector.wireguard_collector import WireGuardPeerCollector
 from mktxp.collector.health_collector import HealthCollector
+from mktxp.collector.ups_collector import UPSCollector
 from mktxp.collector.identity_collector import IdentityCollector
 from mktxp.collector.ipsec_collector import IPSecCollector
 from mktxp.collector.address_list_collector import AddressListCollector
@@ -51,6 +52,7 @@ from mktxp.collector.gre_collector import GRECollector
 from mktxp.collector.ipip_collector import IPIPCollector
 from mktxp.collector.lte_collector import LTECollector
 from mktxp.collector.switch_collector import SwitchPortCollector
+from mktxp.collector.ethernet_stats_collector import EthernetStatsCollector
 from mktxp.collector.certificate_collector import CertificateCollector
 from mktxp.collector.dns_collector import DNSCollector
 from mktxp.collector.container_collector import ContainerCollector
@@ -69,6 +71,7 @@ class CollectorRegistry:
         self.register(CollectorKeys.SYSTEM_RESOURCE_COLLECTOR, SystemResourceCollector.collect)
         self.register(CollectorKeys.ROUTERBOARD_COLLECTOR, RouterboardCollector.collect)
         self.register(CollectorKeys.HEALTH_COLLECTOR, HealthCollector.collect)
+        self.register(CollectorKeys.UPS_COLLECTOR, UPSCollector.collect)
         self.register(CollectorKeys.PUBLIC_IP_ADDRESS_COLLECTOR, PublicIPAddressCollector.collect)
 
         self.register(CollectorKeys.NEIGHBOR_COLLECTOR, NeighborCollector.collect)
@@ -107,6 +110,7 @@ class CollectorRegistry:
         self.register(CollectorKeys.IPIP_COLLECTOR, IPIPCollector.collect)
         self.register(CollectorKeys.LTE_COLLECTOR, LTECollector.collect)
         self.register(CollectorKeys.SWITCH_PORT_COLLECTOR, SwitchPortCollector.collect)
+        self.register(CollectorKeys.ETHERNET_STATS_COLLECTOR, EthernetStatsCollector.collect)
 
         self.register(CollectorKeys.CONTAINER_COLLECTOR, ContainerCollector.collect)
 

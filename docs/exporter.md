@@ -33,6 +33,7 @@
    ```bash
    ❯ curl http://localhost:49090/metrics
    ```
+   For container / Kubernetes liveness and readiness probes without triggering RouterOS scrapes, use `/health` (returns `200 OK` with `ok`).
 
 ---
 
@@ -123,6 +124,7 @@ MKTXP reports RouterOS session counters as exposed by the API; message and byte 
 ## OSPF & Route Metrics
 
 * **OSPF (`ospf = True`):** Queries `/routing/ospf/neighbor` (compatible with both RouterOS 7 and RouterOS 6) to export `mktxp_ospf_neighbors_info`, `mktxp_ospf_neighbor_state` (0=Down .. 7=Full), `mktxp_ospf_neighbor_full`, `mktxp_ospf_neighbor_state_changes`, `mktxp_ospf_neighbor_adjacency` (in milliseconds), `mktxp_ospf_neighbor_ls_retransmits`, `mktxp_ospf_neighbor_ls_requests`, `mktxp_ospf_neighbor_db_summaries`, and `mktxp_ospf_area_neighbors_count` (ROS 7), plus total LSA database count (`mktxp_ospf_lsa_count`) via `/routing/ospf/lsa` `count-only`.
+* **OSPF routes (`ospf_routes = True`, needs `ospf = True`):** Exports `mktxp_ospf_route_cost` with `instance`, `dst_address`, `gateway`, `interface` and `area` labels, one series per OSPF route (*Caution: High Cardinality* on large OSPF domains). RouterOS 7 reads `/routing/route` filtered by `ospf=yes`; RouterOS 6 reads `/routing/ospf/route`. Both return OSPF routes only, never the full routing table. An unreachable route (RouterOS 6 reports its cost as `infinity`) is exported with cost `4294967295`; a route whose cost cannot be read is skipped without affecting the others. RouterOS 6 leaves the gateway and interface empty for imported external routes: MKTXP fills them from the active `/ip/route` entry for that destination, requested in one query for all such routes (OR-ed `dst-address` filters), never by reading the full table. RouterOS 7 route entries carry no area or instance: MKTXP takes them from the neighbor that is the route's gateway, then from `/routing/ospf/interface`.
 * **Routes (`route = True` / `ipv6_route = True`):** In addition to total RIB counts (`mktxp_routes_total_routes`, `mktxp_routes_protocol_count`), MKTXP exports active-only route counts (`mktxp_routes_active_routes`, `mktxp_routes_active_protocol_count`, and their `_ipv6` counterparts) filtered by `active=yes`.
 
 ---
@@ -165,6 +167,62 @@ mktxp_ipsec_policy_ph2_established == 0
 mktxp_ipsec_policy_sa_expires_seconds < 120
 # packets dropped: no SA for the policy, or an expired SA
 increase(mktxp_ipsec_errors_total{counter=~"in_no_states|out_no_states|in_state_expired|out_state_expired"}[10m]) > 0
+```
+
+---
+
+## Ethernet Port Statistics
+
+`switch_port` reads `/interface/ethernet/switch/port`, so routers whose ports are not behind a switch chip (CCR1036, CCR1009, x86, ...) get no FCS or collision counters from it. With `ethernet_stats = True`, MKTXP reads `/interface/ethernet print stats` once per scrape, which every RouterOS Ethernet port supports, and exports its counters per port with the `name` label (formatted like the `interface` collector, see `interface_name_format`).
+
+Each Ethernet chip reports its own set of counters, so a metric is only exported for the ports that report it: a counter that a chip does not have is left out, not reported as 0. Bytes and packets are left to the `interface` collector.
+
+| Metric | Type | Labels (in addition to `routerboard_name`, `routerboard_address`) |
+|---|---|---|
+| `mktxp_ethernet_rx_fcs_error_total`, `..._rx_code_error_total`, `..._rx_align_error_total`, `..._rx_fragment_total`, `..._rx_jabber_total`, `..._rx_length_error_total`, `..._rx_too_short_total`, `..._rx_too_long_total`, `..._rx_overflow_total`, `..._rx_drop_total`, `..._rx_error_events_total`, `..._rx_ip_header_checksum_error_total`, `..._rx_tcp_checksum_error_total`, `..._rx_udp_checksum_error_total` | counter | `name`: receive errors |
+| `mktxp_ethernet_tx_fcs_error_total`, `..._tx_carrier_sense_error_total`, `..._tx_collision_total`, `..._tx_single_collision_total`, `..._tx_multiple_collision_total`, `..._tx_excessive_collision_total`, `..._tx_late_collision_total`, `..._tx_deferred_total`, `..._tx_excessive_deferred_total`, `..._tx_underrun_total`, `..._tx_too_long_total`, `..._tx_drop_packet_total`, `..._tx_drop_byte_total` | counter | `name`: transmit errors and drops |
+| `mktxp_ethernet_{rx,tx}_{unicast,broadcast,multicast,pause}_total` | counter | `name`: frames by type, including flow control pause frames |
+| `mktxp_ethernet_frames_by_size_total` | counter | `name`, `direction` (`rx`, `tx`, or `tx_rx` when the chip counts both directions together), `size` (`64`, `65-127`, ..., `1519-max`) |
+| `mktxp_ethernet_tx_queue_packet_total`, `..._tx_queue_byte_total`, `..._tx_queue_drop_packet_total`, `..._tx_queue_drop_byte_total` | counter | `name`, `queue`: per hardware queue, on chips that report them (e.g. CCR2216) |
+
+Cost: one API read per scrape that returns every counter of every Ethernet port. Series: about 25 to 40 per port, plus 32 per port on chips with 8 hardware queues. Counters change slowly, so a longer scrape interval than for traffic is usually enough, especially on single-core routers.
+
+```promql
+# CRC errors: bad cable, dirty fibre or a failing transceiver
+increase(mktxp_ethernet_rx_fcs_error_total[10m]) > 0
+# collisions only happen on half duplex: a duplex mismatch
+increase(mktxp_ethernet_tx_late_collision_total[10m]) > 0
+# the link partner is asking this port to pause
+rate(mktxp_ethernet_rx_pause_total[5m]) > 0
+```
+
+---
+
+## UPS Metrics
+
+With `ups = True`, MKTXP reads `/system ups print` and then `/system ups monitor <id> once` for each enabled UPS. This needs the RouterOS `ups` package. Without the package, with no enabled UPS under `/system ups`, or with an empty monitor reply, nothing is exported for that router or UPS. The reason is logged once per router (or UPS), and again only when it changes. The API user needs only the `read` and `api` policies.
+
+Every metric carries the `name` and `model` labels (in addition to `routerboard_name`, `routerboard_address`). The monitor fields differ between connection types (USB HID, serial APC Smart) and UPS models, so a metric is only exported for the UPS units that report it.
+
+| Metric | Type | Value |
+|---|---|---|
+| `mktxp_ups_on_line` | gauge | `1` on line power, `0` otherwise |
+| `mktxp_ups_on_battery` | gauge | `1` on battery, `0` otherwise. Some UPS units only report `on-battery` while on battery; then it is derived from `on-line` |
+| `mktxp_ups_battery_charge` | gauge | battery charge in percent |
+| `mktxp_ups_runtime_left_seconds` | gauge | estimated runtime left on battery, in seconds |
+| `mktxp_ups_battery_voltage` | gauge | battery voltage in volts |
+| `mktxp_ups_line_voltage` | gauge | input line voltage in volts |
+| `mktxp_ups_load` | gauge | output load in percent |
+
+Cost: one API read per scrape, plus one `monitor once` per UPS.
+
+Tested with an APC Back-UPS BE850G2 on USB (HID) on RouterOS 7.24 (Chateau LTE18 ax).
+
+```promql
+# power cut: the router is running on its UPS
+mktxp_ups_on_battery == 1
+# less than 10 minutes of battery left
+mktxp_ups_runtime_left_seconds < 600
 ```
 
 ---

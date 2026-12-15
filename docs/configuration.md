@@ -172,6 +172,7 @@ Enable or disable specific metric collectors per router or globally under `[defa
 | Switch | Default | Domain / Metric Group |
 | :--- | :--- | :--- |
 | `health` | `True` | System health (voltage, temperature, board stats). |
+| `ups` | `False` | UPS state, battery charge, runtime left, voltages and load from `/system ups monitor` (needs the `ups` package; adds 1 API read per scrape plus 1 per enabled UPS). |
 | `installed_packages` | `True` | Installed RouterOS packages and versions. |
 | `routerboard` | `False` | RouterBOARD model, serial number, and firmware status. |
 | `user` | `True` | Active management sessions and users. |
@@ -182,6 +183,7 @@ Enable or disable specific metric collectors per router or globally under `[defa
 | `monitor` | `True` | Interface monitor statistics (rates, duplex, flow control). |
 | `bridge_vlan` | `False` | Bridge VLAN table and untagged/tagged port mappings. |
 | `switch_port` | `False` | Switch chip port counters and statistics. |
+| `ethernet_stats` | `False` | Ethernet port counters from `/interface ethernet print stats`: FCS and other errors, collisions, frame types, frame sizes and hardware queues (adds 1 API read per scrape). |
 | `poe` | `True` | PoE output wattage, current, and port status. |
 | `route` / `ipv6_route` | `True` / `False` | Total and active routing table route counts (overall and per protocol). |
 | `default_ip_routes` / `default_ipv6_routes` | `False` | Default route (`0.0.0.0/0` / `::/0`) state — `0` inactive, `1` a valid candidate that is not the selected route, `2` active — labeled by `gateway`, `interface` (egress interface), `routing_table` and `comment`. |
@@ -205,6 +207,7 @@ Enable or disable specific metric collectors per router or globally under `[defa
 | `public_ip` | `True` | Public WAN IP detection. |
 | `queue` | `True` | Simple queue and tree queue bandwidth utilization. |
 | `bfd` / `bgp` / `ospf` | `False` | BFD, BGP, and OSPF routing protocol peering/neighbor states (and OSPF LSA count). |
+| `ospf_routes` | `False` | OSPF route cost, one series per OSPF route (needs `ospf = True`; *Caution: High Cardinality* on large OSPF domains). |
 | `routing_stats` | `False` | Routing engine process statistics. |
 | `eoip` / `gre` / `ipip` / `ipsec` | `False` | Tunnel interface states and IPSec active peers. |
 | `ipsec_status` | `False` | IPSec status per configured peer and policy: IKE sessions, phase 2 SAs, SA lifetimes and error counters (needs `ipsec = True`; adds 4 API reads per scrape). |

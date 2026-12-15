@@ -135,32 +135,6 @@ def test_routeros_api_receive_monkey_patch():
     assert tag not in communicator.response_buffor
 
 
-def test_router_api_clears_stale_openssl_error_queue():
-    # python/cpython#158313: a stale ERR_LIB_SYS entry on the thread's queue makes every later TLS read raise
-    import ctypes, errno, _ssl
-    libssl = ctypes.CDLL(_ssl.__file__)
-    if not all(hasattr(libssl, name) for name in ('ERR_new', 'ERR_set_error', 'ERR_peek_error')):
-        pytest.skip('OpenSSL 3 error API not available')
-    libssl.ERR_peek_error.restype = ctypes.c_ulong
-    ERR_LIB_SYS = 2
-
-    pool = MagicMock()
-    pool.connected = False
-    pool.get_api.return_value = object()
-    with patch('mktxp.flow.router_connection.RouterOsApiPool', return_value = pool):
-        connection = RouterAPIConnection('router-a', _config_entry(use_ssl = False))
-        connection._in_connect_timeout = lambda *_: False
-        connection.connect()
-        pool.connected = True
-
-        libssl.ERR_new()
-        libssl.ERR_set_error(ERR_LIB_SYS, errno.ETIMEDOUT, None)
-        assert libssl.ERR_peek_error() != 0
-
-        assert connection.router_api() is pool.get_api.return_value
-        assert libssl.ERR_peek_error() == 0
-
-
 @pytest.mark.parametrize('password_bytes', [
     b's3cr3t',
     b'secret with spaces',
@@ -225,3 +199,19 @@ def test_tcp_nodelay_monkey_patch():
     routeros_api.api_socket.set_keepalive(mock_sock, after_idle_sec=10)
 
     mock_sock.setsockopt.assert_any_call(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+
+
+def test_ssl_error_queue_cleared_monkey_patch():
+    import routeros_api.api_socket
+
+    mock_sock = MagicMock()
+    mock_sock.recv.return_value = b'!done'
+    wrapper = routeros_api.api_socket.SocketWrapper(mock_sock)
+
+    with patch('mktxp.flow.router_connection._clear_ssl_errors') as clear:
+        wrapper.send(b'/system/identity/print')
+        assert clear.call_count == 1
+        assert wrapper.receive(5) == b'!done'
+        assert clear.call_count == 2
+
+    mock_sock.sendall.assert_called_once_with(b'/system/identity/print')

@@ -60,23 +60,7 @@ def _patched_receive(self, tag):
         return response
 routeros_api.api_communicator.base.ApiCommunicatorBase.receive = _patched_receive
 
-# 4. CPython's ssl module leaves an ERR_LIB_SYS entry on the thread's OpenSSL error queue when it raises
-#    OSError (python/cpython#158313), so every later TLS read on that thread, on any connection, re-raises
-#    the same stale error (e.g. ETIMEDOUT after a router reboot) until the process restarts.
-#    Clearing the queue before each use of the API works around it.
-import ctypes
-import _ssl
-try:
-    _openssl_err_clear_error = ctypes.CDLL(_ssl.__file__).ERR_clear_error
-    _openssl_err_clear_error.restype = None
-except (AttributeError, OSError):
-    _openssl_err_clear_error = None
-
-def clear_openssl_error_queue():
-    if _openssl_err_clear_error:
-        _openssl_err_clear_error()
-
-# 5. Enable TCP_NODELAY on RouterOS API sockets to avoid Nagle + delayed-ACK stalls
+# 4. Enable TCP_NODELAY on RouterOS API sockets to avoid Nagle + delayed-ACK stalls
 #    caused by routeros_api sending each API sentence word in a separate socket.send() call.
 import routeros_api.api_socket
 _original_set_keepalive = routeros_api.api_socket.set_keepalive
@@ -85,6 +69,27 @@ def _patched_set_keepalive(sock, *args, **kwargs):
     if hasattr(socket, 'TCP_NODELAY'):
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
 routeros_api.api_socket.set_keepalive = _patched_set_keepalive
+
+# 5. CPython does not clear the per-thread OpenSSL error queue before SSL reads / writes (python/cpython#148594):
+#    a stale error left on an HTTP server thread (e.g. after a timeout) fails every API-SSL read on that thread,
+#    so each scrape it serves drops all router connections. Clearing the queue before each send / receive.
+import ctypes
+try:
+    _clear_ssl_errors = ctypes.CDLL(ssl._ssl.__file__).ERR_clear_error
+    _clear_ssl_errors.argtypes = []
+    _clear_ssl_errors.restype = None
+except (AttributeError, OSError):
+    _clear_ssl_errors = lambda: None
+_original_socket_send = routeros_api.api_socket.SocketWrapper.send
+_original_socket_receive = routeros_api.api_socket.SocketWrapper.receive
+def _patched_socket_send(self, bytes):
+    _clear_ssl_errors()
+    return _original_socket_send(self, bytes)
+def _patched_socket_receive(self, length):
+    _clear_ssl_errors()
+    return _original_socket_receive(self, length)
+routeros_api.api_socket.SocketWrapper.send = _patched_socket_send
+routeros_api.api_socket.SocketWrapper.receive = _patched_socket_receive
 
 # done with patching hopefully, moving on
 from routeros_api import RouterOsApiPool
@@ -202,7 +207,6 @@ class RouterAPIConnection:
 
     @check_connected
     def router_api(self):
-        clear_openssl_error_queue()
         return self.api
 
     def _in_connect_timeout(self, connect_timestamp):

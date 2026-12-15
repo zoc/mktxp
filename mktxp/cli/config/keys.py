@@ -50,6 +50,8 @@ class CollectorKeys:
     ADDRESS_LIST_COLLECTOR = 'AddressListCollector'
     LTE_COLLECTOR = 'LTECollector'
     SWITCH_PORT_COLLECTOR = 'SwitchPortCollector'
+    ETHERNET_STATS_COLLECTOR = 'EthernetStatsCollector'
+    UPS_COLLECTOR = 'UPSCollector'
     MKTXP_COLLECTOR = 'MKTXPCollector'
     CERTIFICATE_COLLECTOR = 'CertificateCollector'
     CONTAINER_COLLECTOR = "ContainerCollector"
@@ -76,6 +78,7 @@ class MKTXPConfigKeys:
 
     FE_ROUTERBOARD_KEY = 'routerboard'
     FE_HEALTH_KEY = 'health'
+    FE_UPS_KEY = 'ups'
     FE_PACKAGE_KEY = 'installed_packages'
     FE_DHCP_KEY = 'dhcp'
     FE_DHCP_LEASE_KEY = 'dhcp_lease'
@@ -122,6 +125,7 @@ class MKTXPConfigKeys:
     FE_IPSEC_STATUS_KEY = 'ipsec_status'
     FE_LTE_KEY = "lte"
     FE_SWITCH_PORT_KEY = "switch_port"
+    FE_ETHERNET_STATS_KEY = "ethernet_stats"
     FE_BRIDGE_VLAN_KEY = "bridge_vlan"
 
     FE_USER_KEY = 'user'
@@ -129,6 +133,7 @@ class MKTXPConfigKeys:
     FE_BFD_KEY = 'bfd'
     FE_BGP_KEY = 'bgp'
     FE_OSPF_KEY = 'ospf'
+    FE_OSPF_ROUTES_KEY = 'ospf_routes'
 
     FE_REMOTE_DHCP_ENTRY = 'remote_dhcp_entry'
     FE_REMOTE_CAPSMAN_ENTRY = 'remote_capsman_entry'
@@ -226,8 +231,8 @@ class MKTXPConfigKeys:
         FE_ROUTERBOARD_KEY, SSL_CERTIFICATE_VERIFY, FE_IPV6_ROUTE_KEY,
         FE_IPV6_DHCP_POOL_KEY, FE_IPV6_FIREWALL_KEY, FE_IPV6_NEIGHBOR_KEY,
         FE_CONNECTION_STATS_KEY, FE_CONNECTION_STATS_DESTINATIONS_KEY,
-        FE_BFD_KEY, FE_BGP_KEY, FE_OSPF_KEY, FE_EOIP_KEY, FE_GRE_KEY, FE_IPIP_KEY,
-        FE_IPSEC_KEY, FE_IPSEC_STATUS_KEY, FE_LTE_KEY, FE_SWITCH_PORT_KEY, FE_ROUTING_STATS_KEY,
+        FE_BFD_KEY, FE_BGP_KEY, FE_OSPF_KEY, FE_OSPF_ROUTES_KEY, FE_EOIP_KEY, FE_GRE_KEY, FE_IPIP_KEY,
+        FE_IPSEC_KEY, FE_IPSEC_STATUS_KEY, FE_LTE_KEY, FE_SWITCH_PORT_KEY, FE_ETHERNET_STATS_KEY, FE_UPS_KEY, FE_ROUTING_STATS_KEY,
         FE_CERTIFICATE_KEY, FE_DNS_KEY, FE_CONTAINER_KEY, FE_W60G_KEY,
         FE_MODULE_ONLY_KEY, FE_BRIDGE_VLAN_KEY, FE_INTERFACE_WITH_DEFAULT_NAME,
         FE_DEFAULT_IP_ROUTES_KEY, FE_DEFAULT_IPV6_ROUTES_KEY
