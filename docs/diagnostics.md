@@ -15,6 +15,7 @@
   - [5. Bandwidth & Top Talkers (`-kc`)](#5-bandwidth--top-talkers--kc)
   - [6. Upstream & Netwatch Health (`-nw`)](#6-upstream--netwatch-health--nw)
   - [7. Ethernet & SFP Interface Monitor (`-im`)](#7-ethernet--sfp-interface-monitor--im)
+  - [8. WiFi AP Radios & BSSIDs (`-wr`)](#8-wifi-ap-radios--bssids--wr)
 - [General Pattern Filters (`-in`, `-ex`)](#general-pattern-filters--in--ex)
 - [RouterOS Prerequisites & Permissions](#routeros-prerequisites--permissions)
 
@@ -32,6 +33,7 @@
 | `-kc` | `--kid_control` | Real-time per-device bandwidth & LAN throughput | `--top [N]`, `--active`, `--rate-above [RATE]` |
 | `-nw` | `--netwatch` | Netwatch ICMP ping monitors & gateway checks | `--down-only`, `--up-only` |
 | `-im` | `--interface-monitor` | Ethernet & SFP link status, PHY rates & optical DOM | `--degraded [RATE]`, `--plugged`, `--unplugged`, `--rate`, `--sfp-only` |
+| `-wr` | `--wifi-radios` | WiFi AP radios, BSSIDs, SSIDs, channels & widths (read-only) | `--band`, `--ssid`, `--running-only`, `--eirp`, `--sort`, `-in` |
 
 ---
 
@@ -341,6 +343,57 @@ Matching interfaces: 4 (Total: 13)
 Plugged: 4
 Unplugged: 0
 Degraded (< 1G): 4
+```
+
+---
+
+### 8. WiFi AP Radios & BSSIDs (`-wr`)
+
+Displays all WiFi AP radios and virtual AP interfaces across `/interface/wifi` (RouterOS 7.13+ / CAPsMAN v2), `/interface/wifiwave2` (RouterOS < 7.13), `/caps-man/interface` (legacy CAPsMAN), and `/interface/wireless` — including BSSID (MAC address), SSID, band, channel/frequency, channel width, TX power, client count, and state. Uses strictly read-only `print` and `monitor once` API queries (never runs RF scans or disconnects clients). Station-mode (client/uplink) interfaces are hidden by default unless `--include-stations` is passed.
+
+> [!TIP]
+> On CAPsMAN deployments, run `-wr` against your **CAPsMAN controller** for a single-table view of all managed APs with live channels, SSIDs, and client counts. Query individual CAPs directly to inspect local/unmanaged interfaces (such as station uplinks with `--include-stations`).
+
+Available Filters:
+- `--band [2g|5g|6g]`: Filter radios by frequency band
+- `--ssid <pattern>`: Filter radios by SSID (substring or wildcard)
+- `--running-only`: Hide disabled/inactive radios
+- `--include-stations`: Include station-mode (client/uplink) interfaces alongside APs
+- `--eirp`: Estimate EIRP for `/interface/wifi` radios by adding effective antenna gain to conducted TX power:
+  - `24 dBm (18+6)` — explicit `antenna-gain` configured on the interface (`>=` hardware `min-antenna-gain`)
+  - `~23 dBm (18+5)` — lower-bound estimate using hardware `min-antenna-gain` when `antenna-gain` is unset (matches actual EIRP on integrated-antenna APs)
+  - `18 dBm (tx)` — raw conducted TX power when neither gain value is available
+  - Legacy `/caps-man` and `/interface/wireless` values are shown as reported by RouterOS.
+- `--sort <col>`: Sort by `interface`, `bssid`, `ssid`, `band`, `channel` (default), `width`, `tx_power` (desc), `clients` (desc), or `state`
+- `-in <bssid>`: Instantly identify which router/interface owns a BSSID seen in a WiFi scanner
+
+Examples:
+
+```bash
+# List all WiFi radios, BSSIDs, channels, and widths on a CAPsMAN controller or router
+❯ mktxp diag -en ROUTER -wr --sort clients
+
+# Look up a specific BSSID seen in a WiFi scanner
+❯ mktxp diag -en ROUTER -wr -in 02:00:00:00:02:01
+
+# Audit 5 GHz channel allocation across active radios
+❯ mktxp diag -en ROUTER -wr --band 5g --running-only
+
+# Compare TX power across mixed /interface/wifi and legacy CAPsMAN APs
+❯ mktxp diag -en ROUTER -wr --eirp --sort tx_power
+```
+
+```text
++---------------+-------------------+-------------+------+------------+---------+----------+---------+------------+
+|   interface   |       bssid       |    ssid     | band |  channel   |  width  | tx_power | clients |   state    |
++===============+===================+=============+======+============+=========+==========+=========+============+
+| AP-Main-2G-2  | 02:00:00:00:01:02 |  CorpWiFi   |  2g  |  1 (2412)  | 20 MHz  |  20 dBm  |   24    | running-ap |
+| AP-Lobby-2G-2 | 02:00:00:00:02:02 |  CorpWiFi   |  2g  |  6 (2437)  | 20 MHz  |  18 dBm  |   14    |  running   |
+| AP-Office-5G  | 02:00:00:00:03:01 | CorpWiFi-5G |  5g  |  36 (5180) | 80 MHz  |  23 dBm  |    9    |  running   |
+| AP-Main-5G    | 02:00:00:00:01:03 | CorpWiFi-5G |  5g  | 149 (5745) | 80 MHz  |  25 dBm  |    6    | running-ap |
+| AP-Lobby-2G   | 02:00:00:00:02:01 |   IoT-2G    |  2g  |  6 (2437)  | 20 MHz  |  18 dBm  |    2    |  running   |
++---------------+-------------------+-------------+------+------------+---------+----------+---------+------------+
+Total WiFi radios: 5 (Clients: 55)
 ```
 
 ```bash

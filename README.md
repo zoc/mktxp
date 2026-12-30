@@ -122,9 +122,24 @@ Run targeted, domain-specific diagnostic one-liners directly in your terminal:
 
 # Pinpoint degraded cables or ports negotiating down (< 100 Mbps or half-duplex)
 ❯ mktxp diag -en My-Router -im --degraded
+
+# Audit WiFi AP radios, BSSIDs, channels, widths, and client counts (read-only, no RF scan)
+❯ mktxp diag -en My-Router -wr --sort clients
 ```
 
-Sample output:
+Sample output (`-wr`):
+```text
++---------------+-------------------+-------------+------+------------+---------+----------+---------+------------+
+|   interface   |       bssid       |    ssid     | band |  channel   |  width  | tx_power | clients |   state    |
++===============+===================+=============+======+============+=========+==========+=========+============+
+| AP-Main-2G-2  | 02:00:00:00:01:02 |  CorpWiFi   |  2g  |  1 (2412)  | 20 MHz  |  20 dBm  |   24    | running-ap |
+| AP-Lobby-2G-2 | 02:00:00:00:02:02 |  CorpWiFi   |  2g  |  6 (2437)  | 20 MHz  |  18 dBm  |   14    |  running   |
+| AP-Office-5G  | 02:00:00:00:03:01 | CorpWiFi-5G |  5g  |  36 (5180) | 80 MHz  |  23 dBm  |    9    |  running   |
++---------------+-------------------+-------------+------+------------+---------+----------+---------+------------+
+Total WiFi radios: 3 (Clients: 47)
+```
+
+Sample output (`-cc`):
 ```text
 +----------------------+--------------+-------------------+-----------+------------------+--------+---------+---------+---------+
 |      dhcp_name       | dhcp_address |    mac_address    | rx_signal |    interface     |  ssid  | tx_rate | rx_rate | uptime  |
@@ -184,6 +199,7 @@ Import the official [Grafana Dashboard (ID: 13679)](https://grafana.com/grafana/
 
 ## Blogs
 
+- [Mapping WiFi APs with MKTXP (-wr)](https://akpw.github.io/articles/2026/12/19/WiFi-Radios-Overview-with-MKTXP.html)
 - [Beyond Metrics: Instant RouterOS Diagnostics with MKTXP 2.0](https://akpw.github.io/articles/2026/09/06/MKTXP-2.0-Live-CLI-Diagnostics.html)
 - [Under the Hood: Refactoring MKTXP for 2.0](https://akpw.github.io/articles/2026/08/28/Refactoring-MKTXP-2.0-Modular-Architecture.html)
 - [Wrangling RouterOS Configs: Introducing GitOps for MikroTik with MKTXP](https://akpw.github.io/articles/2026/08/16/GitOps-for-Mikrotik-RSC.html)

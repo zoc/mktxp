@@ -33,7 +33,10 @@
    ```bash
    ❯ curl http://localhost:49090/metrics
    ```
-   For container / Kubernetes liveness and readiness probes without triggering RouterOS scrapes, use `/health` (returns `200 OK` with `ok`).
+   For container / Kubernetes liveness and readiness probes without triggering RouterOS scrapes, use `/health` (returns `200 OK` with `ok`):
+   ```bash
+   ❯ curl http://localhost:49090/health
+   ```
 
 ---
 
@@ -47,7 +50,7 @@ The dashboard provides out-of-the-box panels for:
 - WAN and LAN interface traffic, error rates, and packet loss
 - Wireless client registrations, signal levels (RSSI), and negotiated rates
 - System resource monitoring (CPU load, memory, voltage, temperature)
-- DHCP active lease tracking and DNS request statistics
+- DHCP active lease tracking and IP address pool utilization
 - IP connection tracking socket count and active host accounting
 - Firewall rule traffic and address-list counters
 
@@ -294,6 +297,11 @@ docker run -d \
   -p 49090:49090 \
   --restart unless-stopped \
   ghcr.io/akpw/mktxp:latest
+```
+
+Verify container health via `/health` (no RouterOS API calls):
+```bash
+docker exec mktxp wget -qO- http://127.0.0.1:49090/health
 ```
 
 ### Kubernetes
